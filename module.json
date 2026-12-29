@@ -1,0 +1,21 @@
+{
+  "id": "map-collection",
+  "title": "Map Collection",
+  "description": "Коллекция сцен ведущего с поиском, предпросмотром этажей и переносом между мирами.",
+  "version": "0.0.5",
+  "url": "https://github.com/YuriWinnight/map-collection",
+  "manifest": "https://github.com/YuriWinnight/map-collection/releases/latest/download/module.json",
+  "download": "https://github.com/YuriWinnight/map-collection/releases/download/v0.0.5/map-collection-0.0.5.zip",
+  "compatibility": {
+    "minimum": "11",
+    "verified": "11.315",
+    "maximum": "11"
+  },
+  "persistentStorage": true,
+  "esmodules": [
+    "scripts/main.js"
+  ],
+  "styles": [
+    "styles/collection.css"
+  ]
+}
