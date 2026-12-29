@@ -34,9 +34,11 @@ export function floorMatch(count,{mode="any",min="",max="",count:target=""}={}) 
   if(mode==="equal") return count===Number(target);
   return count>=Number(min||1) && count<=(max===""?Infinity:Number(max));
 }
-export function search(entries,{size=[],floors={},types=[],exact=false}={}) {
-  const wanted=tags(types);
-  return entries.filter(e=>(!size.length||size.includes(e.info.size))&&floorMatch(e.info.floors?.length??1,floors))
+export function search(entries,{name="",size=[],floors={},types=[],exact=false}={}) {
+  const wanted=tags(types),title=key(name);
+  return entries.filter(e=>
+    (!title||(exact?key(e.name)===title:key(e.name).includes(title)))&&
+    (!size.length||size.includes(e.info.size))&&floorMatch(e.info.floors?.length??1,floors))
     .map(e=>({e,n:wanted.filter(v=>e.types.includes(v)).length}))
     .filter(x=>!wanted.length||(exact?x.n===wanted.length:x.n>0))
     .sort((a,b)=>b.n-a.n||collate(a.e.name,b.e.name)||collate(a.e.id,b.e.id)).map(x=>x.e);

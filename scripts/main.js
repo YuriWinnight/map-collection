@@ -9,7 +9,7 @@ const fmt=n=>n.toLocaleString("ru",{maximumFractionDigits:2});
 const src=f=>h(url(root+"/"+f));
 const floorText=n=>n+" "+(n%10===1&&n%100!==11?"этаж":[2,3,4].includes(n%10)&&![12,13,14].includes(n%100)?"этажа":"этажей");
 const chips=e=>[e.info.size,floorText(e.info.floors.length),...e.types].map(chip).join("");
-const initialFilters=()=>({size:[],floors:{mode:"any",min:"",max:"",count:"1"},types:[],exact:false});
+const initialFilters=()=>({name:"",size:[],floors:{mode:"any",min:"",max:"",count:"1"},types:[],exact:false});
 const floorLabel=(f,i)=>{
   const title=f.name||"Этаж "+(i+1);
   const number=/(^|\s)\d+\s*(этаж|уровень)|этаж\s*\d+/i.test(title)?"":(i+1)+". ";
@@ -56,7 +56,7 @@ class Collection extends Application {
     this.initial=scene;
     this.filters=initialFilters();
     this.selected=new Set();
-    this.query="";this.opened={size:true,floors:true,types:true};
+    this.tagQuery="";this.opened={size:true,floors:true,types:true};
     this.status=(label,n,total)=>{
       this.stage=label;
       const box=this.node.querySelector(".mc-progress");
@@ -144,13 +144,12 @@ class Collection extends Application {
     if(entry){
       const f=this.filters,defaults=initialFilters();
       let cleared=false;
-      for(const field of ["size","floors","types"]){
+      for(const field of ["name","size","floors","types"]){
         const invalid=field==="floors"&&f.floors.mode==="range"&&[f.floors.min,f.floors.max].some(v=>v!==""&&(!Number.isSafeInteger(+v)||+v<1));
         if(invalid||!search([entry],{[field]:f[field],exact:f.exact}).length){
           f[field]=defaults[field];cleared=true;
         }
       }
-      if(key(this.query)&&!suggest(entry.types,this.query).length){this.query="";cleared=true;}
       if(cleared)message+=" Сняты фильтры, скрывавшие карту.";
     }
     this.list();
@@ -166,10 +165,21 @@ class Collection extends Application {
     this.main.innerHTML='<header class="mc-bar"><h1>'+icon("map")+' Коллекция карт</h1>'+btn("refresh","Обновить","rotate")+
       btn("export","Экспорт","file-export","",'title="Скачать всю коллекцию в файл .mapcollection"')+
       btn("archive","Открыть архив","file-import","",'title="Добавить карты из файла .mapcollection без замены существующих"')+
-      '<input type="file" accept=".mapcollection" hidden></header><section class="mc-browse"><aside>'+
+      '<input type="file" accept=".mapcollection" hidden></header>'+
+      '<div class="mc-search" role="search" aria-label="Поиск карт">'+
+      btn("exact","Точный поиск","check-double",this.filters.exact?"primary":"",'aria-pressed="'+this.filters.exact+'" title="Полное название, один из выбранных размеров, заданная этажность и все выбранные теги. Пустые условия не учитываются."')+
+      '<label>'+icon("search")+'<input type="search" class="mc-name-query" maxlength="160" placeholder="Поиск по названию карты" aria-label="Поиск по названию карты"></label></div>'+
+      '<section class="mc-browse"><aside>'+
       '<div class="mc-groups"></div>'+btn("clear-tags","Очистить теги","eraser","",'title="Очистить поиск и снять выбор тегов"')+
       btn("reset","Сбросить фильтры","rotate-left")+'</aside>'+
       '<article><div class="mc-tools"><div class="mc-summary" aria-live="polite"></div><div class="mc-selection"></div></div><div class="mc-grid"></div></article></section><footer class="mc-bottom">ЛКМ — открыть карту <span>◆</span> ПКМ — изменить или удалить <span>◆</span> Перетащите сюда сцену для добавления</footer>';
+    const name=this.main.querySelector(".mc-name-query");
+    name.value=this.filters.name;
+    name.oninput=()=>{
+      this.filters.name=name.value;
+      this.main.querySelector("article").scrollTop=0;
+      this.results();
+    };
     this.main.querySelector(".mc-grid").onchange=ev=>{
       const box=ev.target;
       if(!box.matches("[data-select]"))return;
@@ -198,16 +208,15 @@ class Collection extends Application {
       this.floorInputs()+
       '<details data-group="types" '+(this.opened.types?"open":"")+'><summary>Теги<span class="mc-tag-count"></span></summary>'+
       '<input class="mc-query" type="search" maxlength="100" placeholder="Поиск по тегам" aria-label="Поиск по тегам" title="Enter — выбрать первый найденный тег">'+
-      btn("exact","Точный поиск","check-double",this.filters.exact?"primary":"",'aria-pressed="'+this.filters.exact+'" title="Показывать карты со всеми выбранными тегами"')+
       '<div class="mc-tags"></div></details>';
     for(const d of area.querySelectorAll("details"))d.ontoggle=()=>{this.opened[d.dataset.group]=d.open;};
-    const q=area.querySelector(".mc-query");q.value=this.query;
-    q.oninput=()=>{this.query=q.value;this.tagButtons();this.results();};
+    const q=area.querySelector(".mc-query");q.value=this.tagQuery;
+    q.oninput=()=>{this.tagQuery=q.value;this.tagButtons();};
     q.onkeydown=ev=>{
-      if(ev.key!=="Enter"||!key(q.value)||!this.matches.length||ev.isComposing)return;
+      if(ev.key!=="Enter"||!key(q.value)||!this.tagMatches.length||ev.isComposing)return;
       ev.preventDefault();
-      if(!this.filters.types.includes(this.matches[0]))this.filters.types.push(this.matches[0]);
-      q.value="";q.oninput();
+      if(!this.filters.types.includes(this.tagMatches[0]))this.filters.types.push(this.tagMatches[0]);
+      q.value="";q.oninput();this.results();
     };
     this.tagButtons();
     area.scrollTop=top;
@@ -234,9 +243,9 @@ class Collection extends Application {
     };
   }
   tagButtons(){
-    const q=key(this.query);
-    this.matches=q?suggest(this.db.types,q):this.db.types;
-    this.main.querySelector(".mc-tags").innerHTML=this.matches.map(t=>
+    const q=key(this.tagQuery);
+    this.tagMatches=q?suggest(this.db.types,q):this.db.types;
+    this.main.querySelector(".mc-tags").innerHTML=this.tagMatches.map(t=>
       btn("toggle-tag",h(t),"","mc-tag",'data-tag="'+h(t)+'" aria-pressed="'+this.filters.types.includes(t)+'"')
     ).join("")||'<small>'+(q?"Теги не найдены":"Добавьте карту с тегом")+'</small>';
   }
@@ -268,9 +277,7 @@ class Collection extends Application {
       this.main.querySelector(".mc-selection").replaceChildren();
       this.main.querySelector(".mc-grid").replaceChildren();return;
     }
-    const matches=key(this.query)?new Set(this.matches):null;
-    const entries=matches?this.db.entries.filter(e=>e.types.some(t=>matches.has(t))):this.db.entries;
-    const results=search(entries,this.filters);
+    const results=search(this.db.entries,this.filters);
     this.visible=results;
     this.selected=new Set(results.filter(e=>this.selected.has(e.rev)).map(e=>e.rev));
     this.selectionBar();
@@ -282,7 +289,7 @@ class Collection extends Application {
       (e.conflict?'<small>Параллельная версия</small>':'')+
       '<div>'+chips(e)+'</div><small>PPI сетки: '+e.info.ppi+' px · '+e.info.w+' × '+e.info.h+' px</small></button></div>').join("")||
       '<div class="mc-empty">'+icon("map")+'<h2>'+(this.db.entries.length?"Совпадений нет":"Здесь пока нет карт")+'</h2>'+
-      (this.db.entries.length?"Снимите часть отметок или отключите точный поиск.":"Перетащите сюда карту из вкладки «Сцены» или выберите «Добавить в Map Collection» в меню ПКМ по сцене.")+'</div>';
+      (this.db.entries.length?"Проверьте название, измените фильтры или отключите точный поиск.":"Перетащите сюда карту из вкладки «Сцены» или выберите «Добавить в Map Collection» в меню ПКМ по сцене.")+'</div>';
   }
   detail(){
     const e=this.current,f=e.info.floors[this.index];
@@ -366,14 +373,14 @@ class Collection extends Application {
       button.setAttribute("aria-pressed",this.filters.exact);
       return this.results();
     }
-    if(a==="reset"){this.query="";this.filters=initialFilters();return this.list();}
+    if(a==="reset"){this.tagQuery="";this.filters=initialFilters();return this.list();}
     if(a==="clear-size"){
       this.filters.size=[];
       for(const box of this.main.querySelectorAll('[data-group="size"] input'))box.checked=false;
       return this.results();
     }
     if(a==="clear-tags"){
-      this.filters.types=[];this.query=q(".mc-query").value="";
+      this.filters.types=[];this.tagQuery=q(".mc-query").value="";
       this.tagButtons();return this.results();
     }
     if(a==="toggle-tag"){
@@ -400,7 +407,7 @@ class Collection extends Application {
         if(!await confirmRemoval(entries))return;
         this.status("Удаление из коллекции");
         this.db=await removeEntries(entries);
-        if(key(this.query)&&!suggest(this.db.types,this.query).length)this.query="";
+        if(key(this.tagQuery)&&!suggest(this.db.types,this.tagQuery).length)this.tagQuery="";
         this.scroll=q("article").scrollTop;
         this.list();
         ui.notifications.info(entries.length>1?"Из коллекции удалено карт — "+entries.length:

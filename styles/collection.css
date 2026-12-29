@@ -53,7 +53,11 @@ footer.mc-bar{border-top:1px solid #75514b66;padding:10px 55px 11px 16px;backgro
 .mc-browse aside>button{flex:none}
 .mc-groups{flex:1;overflow:auto;padding:2px 3px;scrollbar-gutter:stable}
 .mc-root .mc-groups .mc-query{margin:2px 0 6px}
-.mc-groups button[data-act=exact]{width:100%;font-size:14px}
+.mc-search{display:flex;align-items:center;gap:13px;margin:0 15px 8px}
+.mc-search button[data-act=exact]{flex:0 0 233px;min-height:31px}
+.mc-search label{position:relative;flex:1;min-width:0}
+.mc-search i.fa-search{position:absolute;top:8px;left:10px;color:var(--mc-muted);pointer-events:none}
+.mc-search input.mc-name-query[type=search]{padding-left:32px;background:#ffffff42}
 .mc-tags{display:flex;flex-wrap:wrap;gap:6px;padding:9px 0 3px}
 .mc-tags button.mc-tag{
   max-width:100%;overflow-wrap:anywhere;min-height:27px;padding:4px 10px;
@@ -166,6 +170,8 @@ footer.mc-bar{border-top:1px solid #75514b66;padding:10px 55px 11px 16px;backgro
   .mc-bar button{padding:5px 7px;font-size:14px}
   .mc-browse,.mc-detail,.mc-edit{gap:9px;padding-inline:10px}
   .mc-browse aside{flex-basis:214px;padding:8px}
+  .mc-search{margin-inline:10px;gap:9px}
+  .mc-search button[data-act=exact]{flex-basis:214px}
   .mc-edit>div,.mc-edit aside,.mc-detail aside{padding:10px}
   .mc-detail aside{padding-bottom:8px}
 }
